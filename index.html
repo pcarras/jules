@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Tetris</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="target-container">
+                <p class="target-label">TARGET</p>
+                <h1 id="target-number" class="target-number">42</h1>
+            </div>
+            <div class="pause-button">
+                <span class="material-symbols-outlined">pause</span>
+            </div>
+        </div>
+        <div class="game-board">
+            <canvas id="gameCanvas" width="300" height="450"></canvas>
+        </div>
+        <div class="footer">
+            <div class="score-container">
+                <p class="score-label">SCORE</p>
+                <p id="score" class="score-value">0</p>
+            </div>
+            <div class="next-container">
+                <p class="next-label">NEXT</p>
+                <div id="next-block" class="next-block"></div>
+            </div>
+        </div>
+    </div>
+    <script src="game.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+</body>
+</html>
