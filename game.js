@@ -7,6 +7,7 @@ const BLOCK_SIZE = canvas.width / COLS;
 
 let board = [];
 let gameOver = false;
+let isPaused = false;
 
 function createBoard() {
     for (let r = 0; r < ROWS; r++) {
@@ -93,6 +94,20 @@ let dropCounter = 0;
 const dropInterval = 1000; // ms
 
 function update(time = 0) {
+    if (isPaused) {
+        lastTime = time;
+        context.fillStyle = 'black';
+        context.globalAlpha = 0.5;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.globalAlpha = 1.0;
+        context.fillStyle = 'white';
+        context.font = "30px 'Space Grotesk'";
+        context.textAlign = 'center';
+        context.fillText('PAUSED', canvas.width / 2, canvas.height / 2);
+        requestAnimationFrame(update);
+        return;
+    }
+
     if (gameOver) {
         // Display Game Over message
         context.fillStyle = 'black';
@@ -103,6 +118,10 @@ function update(time = 0) {
         context.font = "30px 'Space Grotesk'";
         context.textAlign = 'center';
         context.fillText('GAME OVER', canvas.width / 2, canvas.height / 2);
+
+        // Show restart button
+        document.getElementById('game-over-overlay').classList.remove('hidden');
+
         return; // Stop the game loop
     }
 
@@ -200,12 +219,23 @@ function checkEquations() {
                 }
 
                 if (result === getTargetNumber()) {
-                    // Clear the entire row
-                    for (let i = 0; i < COLS; i++) {
-                        board[r][i] = 0;
+                    // Clear the entire row and shift down
+                    for (let y = r; y > 0; y--) {
+                        for (let x = 0; x < COLS; x++) {
+                            board[y][x] = board[y - 1][x];
+                            if (board[y][x] !== 0) {
+                                board[y][x].y = y; // Update block position
+                            }
+                        }
                     }
+                    // Clear the top row
+                    for (let x = 0; x < COLS; x++) {
+                        board[0][x] = 0;
+                    }
+
                     updateScore(score + 100); // Add 100 points for a correct equation
                     generateNewTarget();
+                    return;
                 }
             }
         }
@@ -231,7 +261,40 @@ function draw() {
 }
 
 
+document.querySelector('.pause-button').addEventListener('click', togglePause);
+
+function togglePause() {
+    isPaused = !isPaused;
+    const pauseIcon = document.querySelector('.pause-button span');
+    pauseIcon.innerText = isPaused ? 'play_arrow' : 'pause';
+}
+
+document.getElementById('restart-button').addEventListener('click', resetGame);
+
+function resetGame() {
+    // Hide overlay
+    document.getElementById('game-over-overlay').classList.add('hidden');
+
+    // Reset game state
+    createBoard();
+    score = 0;
+    updateScore(0);
+    gameOver = false;
+    isPaused = false;
+    document.querySelector('.pause-button span').innerText = 'pause';
+
+    generateNewTarget();
+
+    // Restart loop
+    lastTime = performance.now();
+    nextBlock = null; // Ensure fresh blocks
+    spawnNewBlock();
+    requestAnimationFrame(update);
+}
+
 document.addEventListener('keydown', event => {
+    if (isPaused || gameOver) return;
+
     switch (event.key) {
         case 'ArrowLeft':
             currentBlock.x--;
@@ -247,6 +310,18 @@ document.addEventListener('keydown', event => {
             break;
         case 'ArrowDown':
             dropBlock();
+            break;
+        case ' ':
+            while (true) {
+                currentBlock.y++;
+                if (isCollision()) {
+                    currentBlock.y--;
+                    placeBlock();
+                    spawnNewBlock();
+                    dropCounter = 0;
+                    break;
+                }
+            }
             break;
     }
 });
