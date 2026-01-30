@@ -1,38 +1,413 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Math Tetris</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Manager News</title>
+    <meta name="description" content="Novidades de IA para Gestão">
+    <meta name="theme-color" content="#111827">
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        dark: '#111827',
+                        card: '#1F2937',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React & Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            background-color: #111827;
+            color: #F3F4F6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for categories */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <div class="target-container">
-                <p class="target-label">TARGET</p>
-                <h1 id="target-number" class="target-number">42</h1>
+    <div id="root"></div>
+
+    <!-- Main Application Script -->
+    <script type="text/babel" data-presets="env,react">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- Configuration & Constants ---
+        const DEFAULT_NEWS_API_KEY = "pub_a246d0582f944e719b5a68fe0c62e14e"; // Provided by user
+        const RSS_FEEDS = [
+            "https://techcrunch.com/category/artificial-intelligence/feed/",
+            "https://www.wired.com/feed/tag/ai/latest/rss",
+            "https://venturebeat.com/category/ai/feed/"
+        ];
+
+        const CATEGORIES = ["All", "Strategy", "Marketing", "HR", "Finance", "Operations", "Tech"];
+
+        // --- Icons ---
+        const Icons = {
+            Settings: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>,
+            Search: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
+            Refresh: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>,
+            Close: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+        };
+
+        // --- Helpers ---
+        const localCategorize = (text) => {
+            const t = text.toLowerCase();
+            if (t.includes('financ') || t.includes('stock') || t.includes('bank') || t.includes('invest')) return 'Finance';
+            if (t.includes('hr') || t.includes('hiring') || t.includes('talent') || t.includes('recruit') || t.includes('workforce')) return 'HR';
+            if (t.includes('market') || t.includes('brand') || t.includes('adver') || t.includes('social media')) return 'Marketing';
+            if (t.includes('strateg') || t.includes('lead') || t.includes('vision') || t.includes('manage')) return 'Strategy';
+            if (t.includes('operat') || t.includes('supply') || t.includes('logistic')) return 'Operations';
+            return 'Tech'; // Default for AI news
+        };
+
+        // --- Components ---
+
+        const Header = ({ onOpenSettings, onRefresh }) => (
+            <header className="sticky top-0 z-50 bg-dark/95 backdrop-blur border-b border-gray-800 p-4 flex justify-between items-center shadow-lg">
+                <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold text-lg">AI</div>
+                    <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
+                        Manager News
+                    </h1>
+                </div>
+                <div className="flex gap-4">
+                    <button onClick={onRefresh} className="text-gray-400 hover:text-white transition-colors">
+                        <Icons.Refresh />
+                    </button>
+                    <button onClick={onOpenSettings} className="text-gray-400 hover:text-white transition-colors">
+                        <Icons.Settings />
+                    </button>
+                </div>
+            </header>
+        );
+
+        const CategoryTabs = ({ active, onSelect }) => (
+            <div className="sticky top-[65px] z-40 bg-dark/95 backdrop-blur py-3 px-4 border-b border-gray-800 overflow-x-auto hide-scrollbar">
+                <div className="flex gap-2 min-w-max">
+                    {CATEGORIES.map(cat => (
+                        <button
+                            key={cat}
+                            onClick={() => onSelect(cat)}
+                            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
+                                active === cat
+                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                                : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white'
+                            }`}
+                        >
+                            {cat}
+                        </button>
+                    ))}
+                </div>
             </div>
-            <div class="pause-button">
-                <span class="material-symbols-outlined">pause</span>
+        );
+
+        const NewsCard = ({ article }) => (
+            <div className="bg-card rounded-xl overflow-hidden shadow-lg border border-gray-800 flex flex-col h-full transform transition-all active:scale-95">
+                <div className="h-48 overflow-hidden relative">
+                    <img
+                        src={article.image_url || `https://source.unsplash.com/800x600/?technology,ai,${article.category}`}
+                        alt={article.title}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {e.target.src = 'https://source.unsplash.com/800x600/?artificial-intelligence';}}
+                    />
+                    <div className="absolute top-2 right-2">
+                        <span className="px-2 py-1 bg-black/60 backdrop-blur text-xs font-bold text-white rounded-md border border-white/10 uppercase tracking-wider">
+                            {article.category}
+                        </span>
+                    </div>
+                </div>
+                <div className="p-4 flex flex-col flex-grow">
+                    <div className="flex justify-between items-start mb-2">
+                        <span className="text-xs text-blue-400 font-semibold uppercase">{article.source_id || "Source"}</span>
+                        <span className="text-xs text-gray-500">{new Date(article.pubDate).toLocaleDateString()}</span>
+                    </div>
+                    <h3 className="text-lg font-bold leading-tight mb-2 text-gray-100 line-clamp-3">
+                        {article.title}
+                    </h3>
+                    <p className="text-sm text-gray-400 line-clamp-3 mb-4 flex-grow">
+                        {article.description}
+                    </p>
+                    <a
+                        href={article.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-auto w-full py-2 bg-gray-800 hover:bg-gray-700 text-center rounded-lg text-sm font-medium text-gray-200 transition-colors"
+                    >
+                        Read Article
+                    </a>
+                </div>
             </div>
-        </div>
-        <div class="game-board">
-            <canvas id="gameCanvas" width="300" height="450"></canvas>
-        </div>
-        <div class="footer">
-            <div class="score-container">
-                <p class="score-label">SCORE</p>
-                <p id="score" class="score-value">0</p>
-            </div>
-            <div class="next-container">
-                <p class="next-label">NEXT</p>
-                <div id="next-block" class="next-block"></div>
-            </div>
-        </div>
-    </div>
-    <script src="game.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+        );
+
+        const SettingsModal = ({ isOpen, onClose, settings, onSave }) => {
+            const [keys, setKeys] = useState(settings);
+
+            if (!isOpen) return null;
+
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+                    <div className="bg-card w-full max-w-md rounded-2xl border border-gray-700 shadow-2xl overflow-hidden">
+                        <div className="p-4 border-b border-gray-700 flex justify-between items-center">
+                            <h2 className="text-xl font-bold text-white">Settings</h2>
+                            <button onClick={onClose} className="text-gray-400 hover:text-white"><Icons.Close /></button>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-300 mb-1">Gemini API Key (Optional)</label>
+                                <input
+                                    type="password"
+                                    className="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                                    placeholder="For AI Categorization"
+                                    value={keys.geminiKey || ''}
+                                    onChange={(e) => setKeys({...keys, geminiKey: e.target.value})}
+                                />
+                                <p className="text-xs text-gray-500 mt-1">If not provided, local keyword matching will be used.</p>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-300 mb-1">NewsData.io Key</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 outline-none"
+                                    value={keys.newsDataKey || ''}
+                                    onChange={(e) => setKeys({...keys, newsDataKey: e.target.value})}
+                                />
+                            </div>
+                        </div>
+                        <div className="p-4 border-t border-gray-700 bg-gray-900/50">
+                            <button
+                                onClick={() => { onSave(keys); onClose(); }}
+                                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all"
+                            >
+                                Save & Reload
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main App ---
+
+        const App = () => {
+            const [articles, setArticles] = useState([]);
+            const [filteredArticles, setFilteredArticles] = useState([]);
+            const [category, setCategory] = useState("All");
+            const [loading, setLoading] = useState(true);
+            const [showSettings, setShowSettings] = useState(false);
+
+            // Load settings from localStorage or defaults
+            const [settings, setSettings] = useState(() => {
+                const saved = localStorage.getItem('ai-news-settings');
+                return saved ? JSON.parse(saved) : {
+                    geminiKey: '',
+                    newsDataKey: DEFAULT_NEWS_API_KEY
+                };
+            });
+
+            const saveSettings = (newSettings) => {
+                setSettings(newSettings);
+                localStorage.setItem('ai-news-settings', JSON.stringify(newSettings));
+                fetchNews(newSettings); // Reload news with new keys
+            };
+
+            const processArticle = async (article, geminiKey) => {
+                // Normalization
+                let category = localCategorize(article.title + " " + (article.description || ""));
+
+                // AI Categorization (Gemini)
+                if (geminiKey) {
+                     try {
+                        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${geminiKey}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [{
+                                        text: `Categorize this article title into exactly one of these categories: [Strategy, Marketing, HR, Finance, Operations, Tech]. Return only the category word. Title: "${article.title}". Description: "${article.description || ''}"`
+                                    }]
+                                }]
+                            })
+                        });
+                        const data = await response.json();
+                        if (data.candidates && data.candidates[0].content) {
+                            const aiCat = data.candidates[0].content.parts[0].text.trim();
+                            // Clean up response to ensure it matches one of our categories
+                            const match = CATEGORIES.find(c => aiCat.includes(c));
+                            if (match && match !== 'All') category = match;
+                        }
+                     } catch (e) {
+                         console.error("Gemini Error", e);
+                         // Fallback to local categorization is already set
+                     }
+                }
+
+                return {
+                    ...article,
+                    category: category,
+                    // Ensure unique ID
+                    id: article.article_id || article.guid || Math.random().toString(36).substr(2, 9)
+                };
+            };
+
+            const fetchNews = async (currentSettings) => {
+                setLoading(true);
+                let allNews = [];
+
+                // 1. Try NewsData.io
+                if (currentSettings.newsDataKey) {
+                    try {
+                        const res = await fetch(`https://newsdata.io/api/1/news?apikey=${currentSettings.newsDataKey}&q=artificial%20intelligence%20business&language=en`);
+                        const data = await res.json();
+                        if (data.results) {
+                            const processed = data.results.map(item => ({
+                                title: item.title,
+                                description: item.description,
+                                link: item.link,
+                                image_url: item.image_url,
+                                pubDate: item.pubDate,
+                                source_id: item.source_id,
+                                article_id: item.article_id
+                            }));
+                            allNews = [...allNews, ...processed];
+                        }
+                    } catch (err) {
+                        console.error("NewsData API Error:", err);
+                    }
+                }
+
+                // 2. Fallback/Supplement: RSS
+                if (allNews.length < 5) { // If API didn't give enough
+                    try {
+                        const promises = RSS_FEEDS.map(url =>
+                            fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(url)}`)
+                                .then(res => res.json())
+                        );
+                        const rssResults = await Promise.all(promises);
+                        rssResults.forEach(feed => {
+                            if (feed.status === 'ok' && feed.items) {
+                                const rssItems = feed.items.map(item => ({
+                                    title: item.title,
+                                    description: item.description || item.content, // content often has HTML
+                                    link: item.link,
+                                    image_url: item.enclosure?.link || item.thumbnail, // rss2json attempts to find images
+                                    pubDate: item.pubDate,
+                                    source_id: feed.feed.title,
+                                    article_id: item.guid
+                                }));
+                                allNews = [...allNews, ...rssItems];
+                            }
+                        });
+                    } catch (e) {
+                        console.error("RSS Error", e);
+                    }
+                }
+
+                // 3. Process & Categorize
+                const finalized = await Promise.all(allNews.map(a => processArticle(a, currentSettings.geminiKey)));
+
+                // Remove duplicates based on title similarity or ID could be good, but simple for now
+                const unique = finalized.filter((v,i,a)=>a.findIndex(t=>(t.title === v.title))===i);
+
+                setArticles(unique);
+                setLoading(false);
+            };
+
+            useEffect(() => {
+                fetchNews(settings);
+            }, []);
+
+            useEffect(() => {
+                if (category === "All") {
+                    setFilteredArticles(articles);
+                } else {
+                    setFilteredArticles(articles.filter(a => a.category === category));
+                }
+            }, [category, articles]);
+
+            return (
+                <div className="min-h-screen bg-dark pb-10">
+                    <Header
+                        onOpenSettings={() => setShowSettings(true)}
+                        onRefresh={() => fetchNews(settings)}
+                    />
+
+                    <CategoryTabs active={category} onSelect={setCategory} />
+
+                    <main className="p-4 max-w-2xl mx-auto">
+                        {loading ? (
+                            <div className="flex flex-col items-center justify-center py-20">
+                                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
+                                <p className="text-gray-500 animate-pulse">Searching the AI universe...</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-6">
+                                {filteredArticles.length > 0 ? (
+                                    filteredArticles.map(article => (
+                                        <NewsCard key={article.id} article={article} />
+                                    ))
+                                ) : (
+                                    <div className="text-center py-10 text-gray-500">
+                                        <p>No news found for this category.</p>
+                                        <button onClick={() => fetchNews(settings)} className="mt-4 text-blue-400 hover:underline">Retry Fetching</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </main>
+
+                    <SettingsModal
+                        isOpen={showSettings}
+                        onClose={() => setShowSettings(false)}
+                        settings={settings}
+                        onSave={saveSettings}
+                    />
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(registration => {
+                        console.log('SW registered: ', registration);
+                    })
+                    .catch(registrationError => {
+                        console.log('SW registration failed: ', registrationError);
+                    });
+            });
+        }
+    </script>
 </body>
 </html>
